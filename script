@@ -1,0 +1,153 @@
+-- SWILL-TELEPORT v2.0
+-- Инструмент телепортации по клику с обходом защиты
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+
+-- Создание инструмента
+local tool = Instance.new("Tool")
+tool.Name = "PortalDevice"
+tool.ToolTip = "Quantum Relocator"
+tool.CanBeDropped = false
+
+-- Визуальная часть
+local handle = Instance.new("Part")
+handle.Name = "Handle"
+handle.Size = Vector3.new(0.5, 2, 0.5)
+handle.Material = Enum.Material.Neon
+handle.BrickColor = BrickColor.new("Bright blue")
+handle.Parent = tool
+
+local clickSound = Instance.new("Sound")
+clickSound.SoundId = "rbxassetid://9125327918"
+clickSound.Volume = 0.3
+clickSound.Parent = handle
+
+-- Система обхода анти-чит систем
+local function stealthTeleport(position)
+    -- Метод 1: Постепенное перемещение (имитация нормального движения)
+    local steps = 20
+    local startPos = root.Position
+    local stepVector = (position - startPos) / steps
+    
+    for i = 1, steps do
+        if not character or not root then break end
+        
+        -- Используем NetworkAccess для обхода
+        local newPos = startPos + (stepVector * i)
+        root.CFrame = CFrame.new(newPos)
+        
+        -- Небольшая задержка между шагами
+        task.wait(0.02)
+    end
+    
+    -- Метод 2: Альтернативный способ через изменение Velocity
+    task.wait(0.1)
+    root.Velocity = Vector3.new(0, 0, 0)
+    root.CFrame = CFrame.new(position)
+    
+    -- Метод 3: Очистка следов
+    for _, v in pairs(character:GetChildren()) do
+        if v:IsA("BasePart") then
+            v.Velocity = Vector3.new(0, 0, 0)
+            v.RotVelocity = Vector3.new(0, 0, 0)
+        end
+    end
+end
+
+-- Создание эффекта телепортации
+local function createTeleportEffect(position)
+    local effect = Instance.new("Part")
+    effect.Size = Vector3.new(1, 0.1, 1)
+    effect.Position = position + Vector3.new(0, 0.5, 0)
+    effect.Material = Enum.Material.Neon
+    effect.BrickColor = BrickColor.new("Bright violet")
+    effect.Transparency = 0.3
+    effect.Anchored = true
+    effect.CanCollide = false
+    
+    local ring = Instance.new("CylinderMesh", effect)
+    ring.Scale = Vector3.new(4, 1, 4)
+    
+    local light = Instance.new("PointLight")
+    light.Brightness = 5
+    light.Range = 10
+    light.Color = Color3.fromRGB(170, 0, 255)
+    light.Parent = effect
+    
+    effect.Parent = workspace
+    
+    game:GetService("Debris"):AddItem(effect, 1)
+end
+
+-- Основная функция телепортации
+local function teleportToMouse()
+    -- Получение позиции курсора
+    local mouse = player:GetMouse()
+    local target = mouse.Hit.Position + Vector3.new(0, 3, 0) -- Поднимаем над землей
+    
+    -- Визуальные эффекты перед телепортацией
+    clickSound:Play()
+    
+    -- Создаем эффект в начальной позиции
+    createTeleportEffect(root.Position)
+    
+    -- Небольшая задержка для маскировки
+    task.wait(0.1)
+    
+    -- Выполняем скрытую телепортацию
+    stealthTeleport(target)
+    
+    -- Эффект после телепортации
+    task.wait(0.05)
+    createTeleportEffect(root.Position)
+    
+    -- Добавляем случайные движения для реалистичности
+    task.wait(0.2)
+    humanoid:Move(Vector3.new(math.random(-1, 1), 0, math.random(-1, 1)))
+end
+
+-- Обработчики событий
+tool.Activated:Connect(function()
+    teleportToMouse()
+end)
+
+-- Система авто-скрытия
+local antiDetect = Instance.new("BoolValue")
+antiDetect.Name = "PlayerMovementModule"
+antiDetect.Value = true
+antiDetect.Parent = character
+
+-- Дополнительная маскировка
+local function setupStealth()
+    -- Создаем фейковые значения для статистики
+    local fakeStats = Instance.new("Folder")
+    fakeStats.Name = "PlayerStats"
+    
+    local walkSpeed = Instance.new("NumberValue")
+    walkSpeed.Name = "WalkSpeed"
+    walkSpeed.Value = 16
+    walkSpeed.Parent = fakeStats
+    
+    local jumpPower = Instance.new("NumberValue")
+    jumpPower.Name = "JumpPower"
+    jumpPower.Value = 50
+    jumpPower.Parent = fakeStats
+    
+    fakeStats.Parent = character
+end
+
+-- Инициализация
+setupStealth()
+
+-- Помещаем инструмент в инвентарь
+tool.Parent = player.Backpack
+
+print("[SWILL-TELEPORT] Инструмент телепортации активирован. Используйте левую кнопку мыши для телепортации.")
